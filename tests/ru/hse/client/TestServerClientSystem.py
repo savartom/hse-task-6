@@ -1,5 +1,4 @@
 import os
-import socket
 import time
 from pathlib import Path
 from shutil import which
@@ -7,21 +6,32 @@ from subprocess import PIPE, Popen, TimeoutExpired
 from uuid import uuid4
 
 import pytest
+import requests
 
 from ru.hse.client.Client import Client
 
 
-def _wait_for_server(process, host: str, port: int, timeout: float = 12.0) -> None:
+LOCAL_SERVER_URL = "http://127.0.0.1:7000"
+
+
+def _wait_for_server(process, server_url: str, timeout: float = 12.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(f"Java server exited with code {process.returncode}")
         try:
-            with socket.create_connection((host, port), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Server did not start on {host}:{port} within {timeout}s")
+            # Balance is the last route the Java application registers.
+            response = requests.post(
+                f"{server_url}/account/balance",
+                json={"login": "ci_readiness_probe", "session": 0},
+                timeout=0.3,
+            )
+        except requests.RequestException:
+            response = None
+        if response is not None and response.status_code == 200:
+            return
+        time.sleep(0.1)
+    raise RuntimeError(f"Server did not become ready at {server_url} within {timeout}s")
 
 
 def _stop_server(process) -> None:
@@ -63,7 +73,7 @@ class TestServerClientSystem:
         ) as process:
             try:
                 try:
-                    _wait_for_server(process, "127.0.0.1", 7000)
+                    _wait_for_server(process, LOCAL_SERVER_URL)
                 except RuntimeError as error:
                     log.seek(0)
                     pytest.fail(f"{error}\n{log.read()}")
@@ -72,7 +82,7 @@ class TestServerClientSystem:
                 _stop_server(process)
 
     def setup_method(self):
-        self.client = Client(os.getenv("SERVER_URL", "http://127.0.0.1:7000"), None)
+        self.client = Client(os.getenv("SERVER_URL", LOCAL_SERVER_URL), None)
 
     def test_client_register_success(self):
         login = f"register_{uuid4().hex}"
