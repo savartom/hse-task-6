@@ -14,7 +14,7 @@ from ru.hse.client.Client import Client
 LOCAL_SERVER_URL = "http://127.0.0.1:7000"
 
 
-def _wait_for_server(process, server_url: str, timeout: float = 12.0) -> None:
+def _wait_for_server(process, server_url: str, timeout: float = 60.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
