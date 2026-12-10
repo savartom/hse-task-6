@@ -1,0 +1,11 @@
+.idea/
+.venv/
+__pycache__/
+.pytest_cache/
+.analysis-env/
+*.py[cod]
+*.tmp
+/static-analysis.md
+/Task 6.pdf
+/Task6-submission.zip
+/task6-condition-*.png
